@@ -898,18 +898,6 @@ OMPI_HIDDEN int ompi_abi_get_fortran_booleans(int logical_size, void *logical_tr
 OMPI_HIDDEN int ompi_abi_set_fortran_booleans(int logical_size, void *logical_true, void *logical_false)
 {
     int ret=MPI_SUCCESS;
-    static bool already_called = false;
-
-    /*
-     * According to the MPI-5.0 standard this function can only be called
-     * once.  Only a call that actually configures the logicals counts against
-     * that limit, so the one-shot latch is set at the very end, after all
-     * argument validation has passed -- a call that fails validation stores
-     * nothing and must not prevent a later, correct call from succeeding.
-     */
-    if (true == already_called) {
-        return MPI_ERR_ABI;
-    }
 
 #if OMPI_HAVE_FORTRAN_LOGICAL
     /*
@@ -950,6 +938,14 @@ OMPI_HIDDEN int ompi_abi_set_fortran_booleans(int logical_size, void *logical_tr
      */
     logical_size_pow2 = opal_hibit(logical_size, 8);
     if (logical_size_pow2 < 0 || logical_size_pow2 > 4) {
+        return MPI_ERR_ARG;
+    }
+
+    /*
+     * According to the MPI-5.0 standard this function can only be called
+     * once, although it is not clear that means once for each size.
+     */
+    if (true == user_logicals[logical_size_pow2].is_set) {
         return MPI_ERR_ARG;
     }
 
@@ -997,11 +993,6 @@ OMPI_HIDDEN int ompi_abi_set_fortran_booleans(int logical_size, void *logical_tr
         user_logicals[logical_size_pow2].false_value = logical_false64;
         user_logicals[logical_size_pow2].is_set = true;
     }
-
-    /* The logicals were configured successfully: latch so that any later
-     * call is rejected with MPI_ERR_ABI per the MPI-5.0 "at most once"
-     * contract. */
-    already_called = true;
 
     return ret;
 }
